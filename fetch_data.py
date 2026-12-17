@@ -27,8 +27,8 @@ DEFAULT_TICKERS: list[dict[str, str]] = [
 START_DATE = "2005-01-01"
 OUTPUT_PATH = Path("data/market_data.json")
 FRED_API_KEY = os.getenv("FRED_API_KEY", "").strip()
-BOJ_DB = os.getenv("BOJ_DB", "IR01").strip()
-BOJ_SERIES_CODE = os.getenv("BOJ_SERIES_CODE", "MADR1M").strip()
+BOJ_DB = os.getenv("BOJ_DB", "FM01").strip()
+BOJ_SERIES_CODE = os.getenv("BOJ_SERIES_CODE", "STRDCLUCON").strip()
 
 
 def load_tickers() -> list[dict[str, str]]:
