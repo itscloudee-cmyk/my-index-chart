@@ -204,6 +204,8 @@ def main() -> None:
     common_index = prices.index.sort_values().unique()
     prices_aligned = prices.reindex(common_index).ffill()
 
+    us_fed = us_fed[~us_fed.index.duplicated(keep="last")].sort_index()
+    jp_boj = jp_boj[~jp_boj.index.duplicated(keep="last")].sort_index()
     fed_aligned = us_fed.reindex(common_index.union(us_fed.index)).sort_index().ffill().reindex(common_index)
     boj_aligned = jp_boj.reindex(common_index.union(jp_boj.index)).sort_index().ffill().reindex(common_index)
 
