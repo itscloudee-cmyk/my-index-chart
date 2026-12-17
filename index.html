@@ -1,0 +1,1221 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>미·일 지수 & 기준금리 비교</title>
+  <link rel="manifest" href="./manifest.json" />
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-2: #0b1220;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --fed: #f59e0b;
+      --boj: #fb7185;
+      --danger: #f87171;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: max(12px, env(safe-area-inset-top)) 12px max(24px, env(safe-area-inset-bottom));
+    }
+    .app {
+      max-width: 1280px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 4px 2px;
+    }
+    header h1 { font-size: 1.12rem; font-weight: 700; letter-spacing: -0.02em; }
+    .updated { font-size: 0.78rem; color: var(--muted); }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .btn-group {
+      display: inline-flex;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 2px;
+      gap: 2px;
+    }
+    .btn-group button {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font-size: 0.8rem;
+      font-weight: 600;
+      padding: 6px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+    .btn-group button.active { background: var(--accent); color: #082f49; }
+    .date-range-inputs {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.78rem;
+      color: var(--muted);
+    }
+    .date-range-inputs input[type="date"] {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 5px 8px;
+      font-size: 0.78rem;
+      color-scheme: dark;
+      outline: none;
+    }
+    .date-range-inputs input[type="date"]:focus { border-color: var(--accent); }
+    #chart {
+      width: 100%;
+      height: 58vh;
+      min-height: 340px;
+      max-height: 620px;
+    }
+    .section-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .section-head h2 { font-size: 0.92rem; font-weight: 700; }
+    .small-btn {
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 5px 9px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .small-btn:hover { border-color: var(--accent); }
+    .small-btn.primary {
+      background: var(--accent);
+      color: #082f49;
+      border-color: var(--accent);
+    }
+    .add-panel {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px;
+      margin-bottom: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .search-wrap { position: relative; }
+    .search-input {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 8px 10px;
+      font-size: 0.84rem;
+      outline: none;
+    }
+    .search-input:focus { border-color: var(--accent); }
+    .dropdown {
+      position: absolute;
+      top: calc(100% + 4px);
+      left: 0;
+      right: 0;
+      background: #0b1220;
+      border: 1px solid var(--accent);
+      border-radius: 10px;
+      max-height: 220px;
+      overflow-y: auto;
+      z-index: 40;
+      display: none;
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+    }
+    .dropdown.open { display: block; }
+    .drop-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 10px;
+      cursor: pointer;
+      border-bottom: 1px solid rgba(51, 65, 85, 0.55);
+    }
+    .drop-item:last-child { border-bottom: none; }
+    .drop-item:hover { background: rgba(56, 189, 248, 0.14); }
+    .drop-left { min-width: 0; }
+    .drop-name { font-size: 0.82rem; font-weight: 600; color: var(--text); }
+    .drop-sub { font-size: 0.7rem; color: var(--muted); }
+    .drop-badge {
+      font-size: 0.68rem;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: rgba(56, 189, 248, 0.15);
+      color: #7dd3fc;
+      flex-shrink: 0;
+    }
+    .drop-badge.jp { background: rgba(251, 113, 133, 0.16); color: #fda4af; }
+    .add-form {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .add-form input, .add-form select {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 0.82rem;
+      outline: none;
+    }
+    .add-form input:focus, .add-form select:focus { border-color: var(--accent); }
+    .add-form input.code-input { width: 125px; text-transform: uppercase; }
+    .add-form input.name-input { flex: 1; min-width: 150px; }
+    .checklist {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(265px, 1fr));
+      gap: 8px;
+    }
+    .check-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 10px;
+    }
+    .check-item.pending { border-style: dashed; border-color: rgba(245, 158, 11, 0.55); }
+    .check-item.failed { border-color: rgba(248, 113, 113, 0.7); background: rgba(127, 29, 29, 0.18); }
+    .check-item input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--accent);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .swatch { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+    .swatch.dashed { width: 14px; height: 0; border-radius: 0; border-top: 2px dashed; }
+    .item-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+    .item-name-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+    .item-name {
+      font-size: 0.83rem;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .badge-fail {
+      font-size: 0.65rem;
+      font-weight: 700;
+      color: #fecaca;
+      background: rgba(220, 38, 38, 0.45);
+      border: 1px solid rgba(248, 113, 113, 0.6);
+      padding: 1px 5px;
+      border-radius: 5px;
+      flex-shrink: 0;
+    }
+    .item-meta { font-size: 0.7rem; color: var(--muted); }
+    .edit-input {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--accent);
+      color: var(--text);
+      border-radius: 6px;
+      padding: 3px 6px;
+      font-size: 0.82rem;
+    }
+    .icon-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      font-size: 0.85rem;
+      padding: 4px 5px;
+      border-radius: 6px;
+      flex-shrink: 0;
+    }
+    .icon-btn:hover { background: rgba(148, 163, 184, 0.16); color: var(--text); }
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
+      gap: 8px;
+    }
+    .kpi {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 10px;
+    }
+    .kpi .label { font-size: 0.72rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .kpi .val { font-size: 1.02rem; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
+    .kpi .sub { font-size: 0.7rem; color: var(--muted); margin-top: 1px; font-variant-numeric: tabular-nums; }
+    .notice {
+      font-size: 0.8rem;
+      color: #fde68a;
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      border-radius: 10px;
+      padding: 8px 12px;
+      display: none;
+    }
+    .helper { font-size: 0.74rem; color: var(--muted); margin-top: 8px; line-height: 1.45; }
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #0ea5e9;
+      color: #082f49;
+      font-size: 0.82rem;
+      font-weight: 700;
+      padding: 8px 14px;
+      border-radius: 999px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+      z-index: 99;
+    }
+    .toast.show { opacity: 1; }
+    @media (max-width: 640px) {
+      header h1 { font-size: 1rem; }
+      #chart { height: 50vh; min-height: 300px; }
+      .controls { justify-content: flex-start; }
+      .checklist { grid-template-columns: 1fr; }
+      .add-form input.code-input { width: 110px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <h1>미·일 주식/ETF 고점대비 &amp; 기준금리 비교</h1>
+      <div class="updated" id="updatedText">데이터 불러오는 중...</div>
+    </header>
+
+    <div class="notice" id="noticeBox"></div>
+
+    <div class="card">
+      <div class="controls">
+        <div class="btn-group" id="freqGroup" aria-label="빈도 선택">
+          <button data-freq="D">일봉</button>
+          <button data-freq="W" class="active">주봉</button>
+          <button data-freq="M">월봉</button>
+        </div>
+        <div class="btn-group" id="normGroup" aria-label="정규화 방식">
+          <button data-norm="drawdown" class="active">고점 대비 낙폭(%)</button>
+          <button data-norm="indexed">고점 = 100</button>
+        </div>
+        <div class="btn-group" id="rangeGroup" aria-label="기간 선택">
+          <button data-range="1M">1개월</button>
+          <button data-range="3M">3개월</button>
+          <button data-range="6M">6개월</button>
+          <button data-range="1Y">1년</button>
+          <button data-range="5Y" class="active">5년</button>
+          <button data-range="10Y">10년</button>
+        </div>
+        <div class="date-range-inputs" aria-label="기간 직접 입력">
+          <input type="date" id="startDateInput" aria-label="시작일" />
+          <span>~</span>
+          <input type="date" id="endDateInput" aria-label="종료일" />
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div id="chart"></div>
+    </div>
+
+    <div class="summary-grid" id="summaryGrid"></div>
+
+    <div class="card">
+      <div class="section-head">
+        <h2>비교 항목 체크리스트 (선택 · 해제 · 이름 편집)</h2>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button type="button" class="small-btn" id="btnAllOn">전체 선택</button>
+          <button type="button" class="small-btn" id="btnAllOff">지수만 해제</button>
+          <button type="button" class="small-btn" id="btnResetDefaults" title="삭제한 기본 종목 다시 불러오기">기본 복원</button>
+          <button type="button" class="small-btn" id="btnExportJson">tickers.json 복사</button>
+          <button type="button" class="small-btn" id="btnDownloadJson">다운로드</button>
+        </div>
+      </div>
+
+      <div class="add-panel">
+        <div class="search-wrap">
+          <input
+            type="text"
+            class="search-input"
+            id="catalogSearch"
+            autocomplete="off"
+            placeholder="종목 검색 (예: 토픽스, 올컨트리, 도요타, トヨタ, 1306, QQQ, 반도체...)"
+          />
+          <div class="dropdown" id="catalogDropdown"></div>
+        </div>
+
+        <form class="add-form" id="addTickerForm">
+          <select id="marketSelect" aria-label="시장">
+            <option value="US">미국 (US)</option>
+            <option value="JP">일본 (JP, .T 자동)</option>
+          </select>
+          <input class="code-input" id="symbolInput" placeholder="직접 입력: QQQ" required />
+          <input class="name-input" id="nameInput" placeholder="표시 이름 (예: 나스닥100)" />
+          <button type="submit" class="small-btn primary">+ 종목 추가</button>
+        </form>
+      </div>
+
+      <div class="checklist" id="checklist"></div>
+
+      <div class="helper">
+        • 위 검색창에서 종목명·코드(한국어/영어/일본어)로 검색해 클릭하면 오타 없이 자동으로 채워집니다.<br />
+        • 체크박스로 그래프 표시를 켜고 끌 수 있고, <b>✎</b> 버튼으로 이름을 바꿀 수 있습니다(기기에 자동 저장).<br />
+        • 새 종목을 추가한 뒤 <b>tickers.json 복사</b>(또는 다운로드)로 저장소의 <code>tickers.json</code>에 반영하고 Actions를 실행하면 시세가 수집됩니다. 혹시 오타가 나더라도 전체 수집은 멈추지 않고 해당 항목에만 빨간 <b>조회 실패</b> 배지가 표시됩니다.
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const PALETTE = ["#38bdf8", "#34d399", "#a78bfa", "#2dd4bf", "#f472b6", "#60a5fa", "#c084fc", "#4ade80", "#fb923c", "#e879f9"];
+    const STORAGE_KEY = "rate_drawdown_pwa_prefs_v5";
+
+    const FALLBACK_CATALOG = [
+      { symbol: "^GSPC", name: "S&P 500", market: "US", currency: "USD", aliases: "SP500 에스앤피" },
+      { symbol: "^IXIC", name: "NASDAQ Composite", market: "US", currency: "USD", aliases: "나스닥" },
+      { symbol: "^NDX", name: "NASDAQ 100", market: "US", currency: "USD", aliases: "나스닥100" },
+      { symbol: "^N225", name: "Nikkei 225", market: "JP", currency: "JPY", aliases: "니케이 닛케이 日経平均" },
+      { symbol: "QQQ", name: "Invesco QQQ (NASDAQ 100)", market: "US", currency: "USD", aliases: "큐큐큐 나스닥100" },
+      { symbol: "VOO", name: "Vanguard S&P 500 ETF", market: "US", currency: "USD", aliases: "뱅가드 에스앤피" },
+      { symbol: "VT", name: "Vanguard Total World Stock ETF", market: "US", currency: "USD", aliases: "전세계 올컨트리" },
+      { symbol: "GLD", name: "SPDR Gold Shares", market: "US", currency: "USD", aliases: "금 골드" },
+      { symbol: "1306.T", name: "NEXT FUNDS TOPIX ETF (1306)", market: "JP", currency: "JPY", aliases: "토픽스 日本株 TOPIX" },
+      { symbol: "1321.T", name: "NEXT FUNDS Nikkei 225 ETF (1321)", market: "JP", currency: "JPY", aliases: "니케이 日経" },
+      { symbol: "2558.T", name: "MAXIS S&P500 ETF (2558)", market: "JP", currency: "JPY", aliases: "에스앤피 SP500" },
+      { symbol: "2559.T", name: "MAXIS All Country World ETF (2559)", market: "JP", currency: "JPY", aliases: "올컨트리 オルカン" },
+      { symbol: "1540.T", name: "Japan Physical Gold ETF (1540)", market: "JP", currency: "JPY", aliases: "금 골드 純金" },
+      { symbol: "1489.T", name: "NEXT FUNDS Nikkei High Div 50 (1489)", market: "JP", currency: "JPY", aliases: "일본고배당 高配当" },
+      { symbol: "7203.T", name: "Toyota Motor (トヨタ自動車)", market: "JP", currency: "JPY", aliases: "도요타 토요타 トヨタ" },
+      { symbol: "6758.T", name: "Sony Group (ソニーグループ)", market: "JP", currency: "JPY", aliases: "소니 ソニー" },
+      { symbol: "8035.T", name: "Tokyo Electron (東京エレクトロン)", market: "JP", currency: "JPY", aliases: "도쿄일렉트론 반도체" },
+      { symbol: "NVDA", name: "NVIDIA", market: "US", currency: "USD", aliases: "엔비디아 반도체" },
+      { symbol: "AAPL", name: "Apple", market: "US", currency: "USD", aliases: "애플" },
+      { symbol: "MSFT", name: "Microsoft", market: "US", currency: "USD", aliases: "마이크로소프트" }
+    ];
+
+    const state = {
+      data: null,
+      catalog: FALLBACK_CATALOG,
+      freq: "W",
+      norm: "drawdown",
+      range: "5Y",
+      customStart: null,
+      customEnd: null,
+      items: [],
+      deletedSymbols: [],
+      rateItems: [
+        { key: "us_fed", name: "미 연준 기준금리", color: "#f59e0b", checked: true },
+        { key: "jp_boj", name: "일본은행 기준금리", color: "#fb7185", checked: true },
+      ],
+      editingKey: null,
+    };
+
+    const chart = echarts.init(document.getElementById("chart"), null, { renderer: "canvas" });
+    window.addEventListener("resize", () => chart.resize());
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      setTimeout(() => el.classList.remove("show"), 2200);
+    }
+
+    function loadPrefs() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        return raw ? JSON.parse(raw) : null;
+      } catch {
+        return null;
+      }
+    }
+
+    function savePrefs() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        items: state.items,
+        deletedSymbols: state.deletedSymbols,
+        rateItems: state.rateItems.map((r) => ({ key: r.key, name: r.name, checked: r.checked })),
+        freq: state.freq,
+        norm: state.norm,
+        range: state.range,
+        customStart: state.customStart,
+        customEnd: state.customEnd,
+      }));
+    }
+
+    function mergeTickersWithPrefs(dataTickers, prefs) {
+      const savedMap = new Map();
+      if (prefs && Array.isArray(prefs.items)) {
+        prefs.items.forEach((it) => savedMap.set(it.symbol, it));
+      }
+
+      state.deletedSymbols = (prefs && Array.isArray(prefs.deletedSymbols)) ? prefs.deletedSymbols : [];
+      const deletedSet = new Set(state.deletedSymbols);
+
+      const merged = [];
+      const seen = new Set();
+
+      dataTickers.forEach((t, idx) => {
+        if (deletedSet.has(t.symbol)) return;
+        const saved = savedMap.get(t.symbol);
+        merged.push({
+          symbol: t.symbol,
+          name: saved ? saved.name : t.name,
+          market: saved ? saved.market : (t.market || (t.symbol.endsWith(".T") ? "JP" : "US")),
+          currency: saved ? saved.currency : (t.currency || (t.symbol.endsWith(".T") ? "JPY" : "USD")),
+          checked: saved ? Boolean(saved.checked) : idx < 4,
+          custom: false,
+        });
+        seen.add(t.symbol);
+      });
+
+      if (prefs && Array.isArray(prefs.items)) {
+        prefs.items.forEach((it) => {
+          if (!seen.has(it.symbol) && !deletedSet.has(it.symbol)) merged.push({ ...it, custom: true });
+        });
+      }
+
+      state.items = merged;
+
+      if (prefs && Array.isArray(prefs.rateItems)) {
+        prefs.rateItems.forEach((sr) => {
+          const target = state.rateItems.find((r) => r.key === sr.key);
+          if (target) {
+            if (sr.name) target.name = sr.name;
+            target.checked = Boolean(sr.checked);
+          }
+        });
+      }
+      if (prefs && prefs.freq) state.freq = prefs.freq;
+      if (prefs && prefs.norm) state.norm = prefs.norm;
+      if (prefs && prefs.range) state.range = prefs.range;
+      if (prefs && prefs.customStart) state.customStart = prefs.customStart;
+      if (prefs && prefs.customEnd) state.customEnd = prefs.customEnd;
+    }
+
+    function getPresetBounds(dates, rangeKey) {
+      if (!dates.length) return { start: "", end: "" };
+      const endStr = dates[dates.length - 1];
+      const last = new Date(endStr + "T00:00:00");
+      const cutoff = new Date(last);
+      if (rangeKey === "1M") cutoff.setMonth(cutoff.getMonth() - 1);
+      else if (rangeKey === "3M") cutoff.setMonth(cutoff.getMonth() - 3);
+      else if (rangeKey === "6M") cutoff.setMonth(cutoff.getMonth() - 6);
+      else if (rangeKey === "1Y") cutoff.setFullYear(cutoff.getFullYear() - 1);
+      else if (rangeKey === "10Y") cutoff.setFullYear(cutoff.getFullYear() - 10);
+      else cutoff.setFullYear(cutoff.getFullYear() - 5);
+      const startStr = cutoff.toISOString().slice(0, 10);
+      const minStr = dates[0];
+      return { start: startStr < minStr ? minStr : startStr, end: endStr };
+    }
+
+    function getActiveBounds(dates) {
+      if (!dates.length) return { start: "", end: "" };
+      if (state.range === "CUSTOM" && state.customStart && state.customEnd) {
+        return { start: state.customStart, end: state.customEnd };
+      }
+      return getPresetBounds(dates, state.range);
+    }
+
+    function syncDateInputs() {
+      if (!state.data || !state.data.dates.length) return;
+      const startEl = document.getElementById("startDateInput");
+      const endEl = document.getElementById("endDateInput");
+      const minDate = state.data.dates[0];
+      const maxDate = state.data.dates[state.data.dates.length - 1];
+      startEl.min = minDate;
+      startEl.max = maxDate;
+      endEl.min = minDate;
+      endEl.max = maxDate;
+      const bounds = getActiveBounds(state.data.dates);
+      startEl.value = bounds.start;
+      endEl.value = bounds.end;
+    }
+
+    function getBucketKey(dateStr, freq) {
+      if (freq === "D") return dateStr;
+      if (freq === "M") return dateStr.slice(0, 7);
+      const d = new Date(dateStr + "T00:00:00");
+      const day = (d.getDay() + 6) % 7;
+      const thursday = new Date(d);
+      thursday.setDate(d.getDate() - day + 3);
+      const year = thursday.getFullYear();
+      const firstThu = new Date(year, 0, 4);
+      const firstDay = (firstThu.getDay() + 6) % 7;
+      firstThu.setDate(firstThu.getDate() - firstDay + 3);
+      const week = 1 + Math.round((thursday - firstThu) / (7 * 86400000));
+      return `${year}-W${String(week).padStart(2, "0")}`;
+    }
+
+    function resampleData(data, freq) {
+      const bounds = getActiveBounds(data.dates);
+      const startIdx = Math.max(0, data.dates.findIndex((d) => d >= bounds.start));
+      let endIdx = data.dates.length - 1;
+      for (let i = data.dates.length - 1; i >= startIdx; i--) {
+        if (data.dates[i] <= bounds.end) { endIdx = i; break; }
+      }
+      const indices = [];
+      if (freq === "D") {
+        for (let i = startIdx; i <= endIdx; i++) indices.push(i);
+      } else {
+        let lastKey = null;
+        for (let i = startIdx; i <= endIdx; i++) {
+          const key = getBucketKey(data.dates[i], freq);
+          if (key === lastKey) indices[indices.length - 1] = i;
+          else {
+            indices.push(i);
+            lastKey = key;
+          }
+        }
+      }
+
+      const dates = indices.map((i) => data.dates[i]);
+      const fed = indices.map((i) => data.rates.us_fed[i]);
+      const boj = indices.map((i) => data.rates.jp_boj[i]);
+      const prices = {};
+      Object.keys(data.prices || {}).forEach((sym) => {
+        const src = data.prices[sym] || [];
+        prices[sym] = indices.map((i) => src[i]);
+      });
+      return { dates, fed, boj, prices };
+    }
+
+    function normalizeSeries(arr, mode) {
+      if (!arr) return [];
+      let runningMax = -Infinity;
+      return arr.map((v) => {
+        if (v === null || v === undefined || Number.isNaN(v)) return null;
+        if (v > runningMax) runningMax = v;
+        if (runningMax <= 0) return null;
+        const ratio = v / runningMax;
+        return mode === "drawdown"
+          ? Number(((ratio - 1) * 100).toFixed(2))
+          : Number((ratio * 100).toFixed(2));
+      });
+    }
+
+    function hasPriceData(symbol) {
+      return Boolean(state.data && state.data.prices && Array.isArray(state.data.prices[symbol]));
+    }
+
+    function getFailureReason(symbol) {
+      if (!state.data || !state.data.failed_tickers) return null;
+      return state.data.failed_tickers[symbol] || null;
+    }
+
+    function renderChecklist() {
+      const box = document.getElementById("checklist");
+      box.innerHTML = "";
+
+      state.rateItems.forEach((r) => {
+        const el = document.createElement("div");
+        el.className = "check-item";
+        const isEditing = state.editingKey === r.key;
+
+        el.innerHTML = `
+          <input type="checkbox" ${r.checked ? "checked" : ""} aria-label="${r.name}" />
+          <span class="swatch dashed" style="border-top-color:${r.color};"></span>
+          <div class="item-main">
+            ${isEditing
+              ? `<input class="edit-input" value="${r.name.replace(/"/g, "&quot;")}" />`
+              : `<div class="item-name">${r.name}</div>`}
+            <div class="item-meta">오른쪽 축 · ${r.key === "us_fed" ? "FRED DFF" : "BOJ API"}</div>
+          </div>
+          <button type="button" class="icon-btn" title="${isEditing ? "저장" : "이름 편집"}">${isEditing ? "✓" : "✎"}</button>
+        `;
+
+        const cb = el.querySelector('input[type="checkbox"]');
+        cb.addEventListener("change", () => {
+          r.checked = cb.checked;
+          savePrefs();
+          renderChart();
+        });
+
+        const btn = el.querySelector(".icon-btn");
+        if (isEditing) {
+          const input = el.querySelector(".edit-input");
+          const commit = () => {
+            const v = input.value.trim();
+            if (v) r.name = v;
+            state.editingKey = null;
+            savePrefs();
+            renderChecklist();
+            renderChart();
+          };
+          btn.addEventListener("click", commit);
+          input.addEventListener("keydown", (e) => {
+            if (e.key === "Enter") commit();
+            if (e.key === "Escape") { state.editingKey = null; renderChecklist(); }
+          });
+          setTimeout(() => input.focus(), 0);
+        } else {
+          btn.addEventListener("click", () => {
+            state.editingKey = r.key;
+            renderChecklist();
+          });
+        }
+        box.appendChild(el);
+      });
+
+      state.items.forEach((item, idx) => {
+        const color = PALETTE[idx % PALETTE.length];
+        const loaded = hasPriceData(item.symbol);
+        const failReason = getFailureReason(item.symbol);
+        const isEditing = state.editingKey === item.symbol;
+        const el = document.createElement("div");
+        el.className = "check-item" + (failReason ? " failed" : (!loaded ? " pending" : ""));
+
+        const metaText = failReason
+          ? `왼쪽 축 · ${item.symbol} · ${failReason}`
+          : `왼쪽 축 · ${item.symbol} (${item.market})${loaded ? "" : " · 수집 대기"}`;
+
+        el.innerHTML = `
+          <input type="checkbox" ${item.checked ? "checked" : ""} aria-label="${item.name}" />
+          <span class="swatch" style="background:${failReason ? "var(--danger)" : color};"></span>
+          <div class="item-main">
+            ${isEditing
+              ? `<input class="edit-input" value="${item.name.replace(/"/g, "&quot;")}" />`
+              : `<div class="item-name-row">
+                  <div class="item-name">${item.name}</div>
+                  ${failReason ? `<span class="badge-fail" title="${failReason}">조회 실패</span>` : ""}
+                </div>`}
+            <div class="item-meta">${metaText}</div>
+          </div>
+          <button type="button" class="icon-btn edit-btn" title="${isEditing ? "저장" : "이름 편집"}">${isEditing ? "✓" : "✎"}</button>
+          <button type="button" class="icon-btn del-btn" title="체크리스트에서 삭제">×</button>
+        `;
+
+        const cb = el.querySelector('input[type="checkbox"]');
+        cb.addEventListener("change", () => {
+          item.checked = cb.checked;
+          savePrefs();
+          renderChart();
+        });
+
+        const editBtn = el.querySelector(".edit-btn");
+        if (isEditing) {
+          const input = el.querySelector(".edit-input");
+          const commit = () => {
+            const v = input.value.trim();
+            if (v) item.name = v;
+            state.editingKey = null;
+            savePrefs();
+            renderChecklist();
+            renderChart();
+          };
+          editBtn.addEventListener("click", commit);
+          input.addEventListener("keydown", (e) => {
+            if (e.key === "Enter") commit();
+            if (e.key === "Escape") { state.editingKey = null; renderChecklist(); }
+          });
+          setTimeout(() => input.focus(), 0);
+        } else {
+          editBtn.addEventListener("click", () => {
+            state.editingKey = item.symbol;
+            renderChecklist();
+          });
+        }
+
+        const delBtn = el.querySelector(".del-btn");
+        if (delBtn) {
+          delBtn.addEventListener("click", () => {
+            state.items = state.items.filter((x) => x.symbol !== item.symbol);
+            if (!state.deletedSymbols.includes(item.symbol)) {
+              state.deletedSymbols.push(item.symbol);
+            }
+            savePrefs();
+            renderChecklist();
+            renderChart();
+            showToast(`${item.name} 항목을 삭제했습니다.`);
+          });
+        }
+        box.appendChild(el);
+      });
+    }
+
+    function renderSummary(resampled, normMap) {
+      const grid = document.getElementById("summaryGrid");
+      grid.innerHTML = "";
+
+      const addKpi = (label, val, sub, color) => {
+        const card = document.createElement("div");
+        card.className = "kpi";
+        card.innerHTML = `<div class="label">${label}</div>
+          <div class="val" style="color:${color || "var(--text)"}">${val}</div>
+          <div class="sub">${sub}</div>`;
+        grid.appendChild(card);
+      };
+
+      state.items.forEach((item, idx) => {
+        if (!item.checked || !hasPriceData(item.symbol)) return;
+        const normArr = normMap[item.symbol] || [];
+        const rawArr = resampled.prices[item.symbol] || [];
+        const lastNorm = normArr.filter((v) => v !== null).slice(-1)[0];
+        const lastRaw = rawArr.filter((v) => v !== null).slice(-1)[0];
+        const validNorms = normArr.filter((v) => v !== null);
+        const minNorm = validNorms.length ? Math.min(...validNorms) : null;
+        const fmtVal = lastNorm !== undefined
+          ? (state.norm === "drawdown" ? `${lastNorm.toFixed(2)}%` : `${lastNorm.toFixed(2)}`)
+          : "-";
+        const subText = `최저 ${minNorm !== null ? minNorm.toFixed(1) + (state.norm === "drawdown" ? "%" : "") : "-"} · 종가 ${lastRaw !== undefined ? lastRaw.toLocaleString() : "-"}`;
+        addKpi(item.name, fmtVal, subText, PALETTE[idx % PALETTE.length]);
+      });
+
+      const fedItem = state.rateItems.find((r) => r.key === "us_fed");
+      if (fedItem && fedItem.checked) {
+        const lastFed = resampled.fed.filter((v) => v !== null).slice(-1)[0];
+        addKpi(fedItem.name, lastFed !== undefined ? `${lastFed.toFixed(2)}%` : "-", "오른쪽 축 · FRED DFF", fedItem.color);
+      }
+      const bojItem = state.rateItems.find((r) => r.key === "jp_boj");
+      if (bojItem && bojItem.checked) {
+        const lastBoj = resampled.boj.filter((v) => v !== null).slice(-1)[0];
+        addKpi(bojItem.name, lastBoj !== undefined ? `${lastBoj.toFixed(2)}%` : "-", "오른쪽 축 · BOJ API", bojItem.color);
+      }
+    }
+
+    function renderChart() {
+      if (!state.data) return;
+      const resampled = resampleData(state.data, state.freq);
+      const series = [];
+      const normMap = {};
+
+      state.items.forEach((item, idx) => {
+        if (!item.checked || !hasPriceData(item.symbol)) return;
+        const color = PALETTE[idx % PALETTE.length];
+        const normArr = normalizeSeries(resampled.prices[item.symbol], state.norm);
+        normMap[item.symbol] = normArr;
+        series.push({
+          name: item.name,
+          type: "line",
+          yAxisIndex: 0,
+          showSymbol: false,
+          smooth: false,
+          lineStyle: { width: 2, color },
+          itemStyle: { color },
+          data: normArr,
+        });
+      });
+
+      const fedItem = state.rateItems.find((r) => r.key === "us_fed");
+      if (fedItem && fedItem.checked) {
+        series.push({
+          name: fedItem.name,
+          type: "line",
+          yAxisIndex: 1,
+          step: "end",
+          showSymbol: false,
+          lineStyle: { width: 2, type: "dashed", color: fedItem.color },
+          itemStyle: { color: fedItem.color },
+          data: resampled.fed,
+        });
+      }
+      const bojItem = state.rateItems.find((r) => r.key === "jp_boj");
+      if (bojItem && bojItem.checked) {
+        series.push({
+          name: bojItem.name,
+          type: "line",
+          yAxisIndex: 1,
+          step: "end",
+          showSymbol: false,
+          lineStyle: { width: 2, type: "dashed", color: bojItem.color },
+          itemStyle: { color: bojItem.color },
+          data: resampled.boj,
+        });
+      }
+
+      const rateNames = new Set(state.rateItems.map((r) => r.name));
+      const option = {
+        animationDuration: 220,
+        grid: { top: 24, left: 56, right: 52, bottom: 56 },
+        tooltip: {
+          trigger: "axis",
+          backgroundColor: "rgba(15, 23, 42, 0.94)",
+          borderColor: "#475569",
+          textStyle: { color: "#f1f5f9", fontSize: 12 },
+          formatter: (params) => {
+            if (!params || !params.length) return "";
+            const lines = [`<div style="font-weight:700;margin-bottom:4px;">${params[0].axisValue}</div>`];
+            params.forEach((p) => {
+              const isRate = rateNames.has(p.seriesName);
+              const valStr = p.value === null || p.value === undefined
+                ? "-"
+                : isRate
+                  ? `${Number(p.value).toFixed(2)}%`
+                  : state.norm === "drawdown"
+                    ? `${Number(p.value).toFixed(2)}%`
+                    : `${Number(p.value).toFixed(2)}`;
+              lines.push(`<div style="display:flex;justify-content:space-between;gap:12px;">
+                <span>${p.marker}${p.seriesName}</span>
+                <span style="font-weight:600;">${valStr}</span>
+              </div>`);
+            });
+            return lines.join("");
+          },
+        },
+        xAxis: {
+          type: "category",
+          data: resampled.dates,
+          axisLine: { lineStyle: { color: "#475569" } },
+          axisLabel: { color: "#94a3b8", fontSize: 11 },
+        },
+        yAxis: [
+          {
+            type: "value",
+            position: "left",
+            name: state.norm === "drawdown" ? "낙폭(%)" : "고점=100",
+            nameTextStyle: { color: "#7dd3fc", fontSize: 11 },
+            max: state.norm === "drawdown" ? 0 : 100,
+            scale: true,
+            axisLabel: {
+              color: "#7dd3fc",
+              fontSize: 11,
+              formatter: state.norm === "drawdown" ? "{value}%" : "{value}",
+            },
+            splitLine: { lineStyle: { color: "rgba(148,163,184,0.12)" } },
+          },
+          {
+            type: "value",
+            position: "right",
+            name: "금리(%)",
+            nameTextStyle: { color: "#fcd34d", fontSize: 11 },
+            axisLabel: { color: "#fcd34d", fontSize: 11, formatter: "{value}%" },
+            splitLine: { show: false },
+          },
+        ],
+        dataZoom: [
+          { type: "inside", xAxisIndex: 0 },
+          {
+            type: "slider",
+            xAxisIndex: 0,
+            height: 22,
+            bottom: 10,
+            borderColor: "#334155",
+            fillerColor: "rgba(56,189,248,0.18)",
+            textStyle: { color: "#94a3b8" },
+          },
+        ],
+        series,
+      };
+
+      chart.setOption(option, true);
+      renderSummary(resampled, normMap);
+    }
+
+    function setupAutocomplete() {
+      const searchInput = document.getElementById("catalogSearch");
+      const dropdown = document.getElementById("catalogDropdown");
+      const marketSelect = document.getElementById("marketSelect");
+      const symbolInput = document.getElementById("symbolInput");
+      const nameInput = document.getElementById("nameInput");
+
+      function renderMatches(query) {
+        const q = query.trim().toLowerCase();
+        if (!q) {
+          dropdown.classList.remove("open");
+          return;
+        }
+        const matches = state.catalog.filter((item) => {
+          const hay = `${item.symbol} ${item.name} ${item.aliases || ""}`.toLowerCase();
+          return hay.includes(q);
+        }).slice(0, 12);
+
+        if (!matches.length) {
+          dropdown.innerHTML = `<div class="drop-item" style="cursor:default;"><div class="drop-sub">사전에 일치하는 종목이 없습니다. 아래에 티커를 직접 입력해 추가할 수 있습니다.</div></div>`;
+          dropdown.classList.add("open");
+          return;
+        }
+
+        dropdown.innerHTML = matches.map((m) => `
+          <div class="drop-item" data-symbol="${m.symbol}">
+            <div class="drop-left">
+              <div class="drop-name">${m.name}</div>
+              <div class="drop-sub">${m.symbol} · ${m.currency}</div>
+            </div>
+            <span class="drop-badge ${m.market === "JP" ? "jp" : ""}">${m.market}</span>
+          </div>
+        `).join("");
+
+        dropdown.querySelectorAll(".drop-item[data-symbol]").forEach((row) => {
+          row.addEventListener("click", () => {
+            const picked = state.catalog.find((c) => c.symbol === row.dataset.symbol);
+            if (!picked) return;
+            marketSelect.value = picked.market;
+            symbolInput.value = picked.symbol;
+            nameInput.value = picked.name;
+            searchInput.value = "";
+            dropdown.classList.remove("open");
+            showToast(`${picked.symbol} 선택됨 · '+ 종목 추가'를 누르세요.`);
+          });
+        });
+
+        dropdown.classList.add("open");
+      }
+
+      searchInput.addEventListener("input", () => renderMatches(searchInput.value));
+      searchInput.addEventListener("focus", () => {
+        if (searchInput.value.trim()) renderMatches(searchInput.value);
+      });
+      document.addEventListener("click", (e) => {
+        if (!e.target.closest(".search-wrap")) dropdown.classList.remove("open");
+      });
+    }
+
+    function syncGroupButtons() {
+      const apply = (id, key) => {
+        document.getElementById(id).querySelectorAll("button").forEach((btn) => {
+          btn.classList.toggle("active", btn.dataset[key] === state[key]);
+        });
+      };
+      apply("freqGroup", "freq");
+      apply("normGroup", "norm");
+      apply("rangeGroup", "range");
+    }
+
+    function bindGroup(id, key) {
+      document.getElementById(id).querySelectorAll("button").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          state[key] = btn.dataset[key];
+          if (key === "range") {
+            state.customStart = null;
+            state.customEnd = null;
+            syncDateInputs();
+          }
+          syncGroupButtons();
+          savePrefs();
+          renderChart();
+        });
+      });
+    }
+
+    function bindDateInputs() {
+      const startEl = document.getElementById("startDateInput");
+      const endEl = document.getElementById("endDateInput");
+      const onDateChange = () => {
+        if (!startEl.value || !endEl.value) return;
+        if (startEl.value > endEl.value) {
+          showToast("시작일은 종료일보다 빠르거나 같아야 합니다.");
+          syncDateInputs();
+          return;
+        }
+        state.range = "CUSTOM";
+        state.customStart = startEl.value;
+        state.customEnd = endEl.value;
+        syncGroupButtons();
+        savePrefs();
+        renderChart();
+      };
+      startEl.addEventListener("change", onDateChange);
+      endEl.addEventListener("change", onDateChange);
+    }
+
+    function exportTickersJson() {
+      return JSON.stringify(
+        state.items.map(({ symbol, name, market, currency }) => ({ symbol, name, market, currency })),
+        null,
+        2
+      );
+    }
+
+    function buildDemoData() {
+      const dates = [];
+      const s = new Date("2021-01-04T00:00:00");
+      for (let i = 0; i < 1500; i++) {
+        const d = new Date(s);
+        d.setDate(s.getDate() + i);
+        if (d.getDay() === 0 || d.getDay() === 6) continue;
+        dates.push(d.toISOString().slice(0, 10));
+      }
+      let sp = 3700, nk = 27200;
+      const spArr = [], nkArr = [], fed = [], boj = [];
+      dates.forEach((dt, idx) => {
+        const t = idx / dates.length;
+        sp *= 1 + (Math.sin(idx / 38) * 0.004 + (t > 0.2 && t < 0.4 ? -0.001 : 0.00055));
+        nk *= 1 + (Math.cos(idx / 44) * 0.0045 + (t > 0.15 && t < 0.35 ? -0.0006 : 0.0005));
+        spArr.push(Number(sp.toFixed(2)));
+        nkArr.push(Number(nk.toFixed(2)));
+        fed.push(dt < "2022-03-01" ? 0.08 : dt < "2023-07-01" ? 3.5 : dt < "2024-09-01" ? 5.33 : 4.25);
+        boj.push(dt < "2024-03-01" ? -0.1 : dt < "2024-07-01" ? 0.1 : dt < "2025-01-01" ? 0.25 : 0.5);
+      });
+      return {
+        updated_at: "샘플 미리보기 모드",
+        tickers: [
+          { symbol: "^GSPC", name: "S&P 500 (샘플)", market: "US", currency: "USD" },
+          { symbol: "^N225", name: "Nikkei 225 (샘플)", market: "JP", currency: "JPY" },
+        ],
+        failed_tickers: {},
+        dates,
+        prices: { "^GSPC": spArr, "^N225": nkArr },
+        rates: { us_fed: fed, jp_boj: boj },
+      };
+    }
+
+    async function init() {
+      bindGroup("freqGroup", "freq");
+      bindGroup("normGroup", "norm");
+      bindGroup("rangeGroup", "range");
+      bindDateInputs();
+      setupAutocomplete();
+
+      fetch("./catalog.json?t=" + Date.now())
+        .then((r) => (r.ok ? r.json() : null))
+        .then((cat) => { if (Array.isArray(cat) && cat.length) state.catalog = cat; })
+        .catch(() => {});
+
+      document.getElementById("addTickerForm").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const market = document.getElementById("marketSelect").value;
+        let symbol = document.getElementById("symbolInput").value.trim().toUpperCase();
+        const customName = document.getElementById("nameInput").value.trim();
+        if (!symbol) return;
+
+        if (market === "JP" && !symbol.startsWith("^") && !symbol.endsWith(".T")) {
+          symbol = `${symbol}.T`;
+        }
+        if (state.items.some((x) => x.symbol === symbol)) {
+          showToast("이미 체크리스트에 있는 종목입니다.");
+          return;
+        }
+
+        state.deletedSymbols = state.deletedSymbols.filter((s) => s !== symbol);
+        state.items.push({
+          symbol,
+          name: customName || symbol,
+          market,
+          currency: market === "JP" ? "JPY" : "USD",
+          checked: true,
+          custom: !hasPriceData(symbol),
+        });
+        document.getElementById("symbolInput").value = "";
+        document.getElementById("nameInput").value = "";
+        savePrefs();
+        renderChecklist();
+        renderChart();
+        showToast(hasPriceData(symbol) ? "체크리스트에 추가했습니다." : "추가 완료 · tickers.json을 GitHub에 반영하면 시세가 수집됩니다.");
+      });
+
+      document.getElementById("btnAllOn").addEventListener("click", () => {
+        state.items.forEach((it) => { it.checked = true; });
+        state.rateItems.forEach((r) => { r.checked = true; });
+        savePrefs();
+        renderChecklist();
+        renderChart();
+      });
+
+      document.getElementById("btnAllOff").addEventListener("click", () => {
+        state.items.forEach((it) => { it.checked = false; });
+        savePrefs();
+        renderChecklist();
+        renderChart();
+      });
+
+      document.getElementById("btnResetDefaults").addEventListener("click", () => {
+        state.deletedSymbols = [];
+        mergeTickersWithPrefs(state.data.tickers, {
+          items: state.items,
+          deletedSymbols: [],
+          rateItems: state.rateItems,
+          freq: state.freq,
+          norm: state.norm,
+          range: state.range,
+        });
+        savePrefs();
+        renderChecklist();
+        renderChart();
+        showToast("삭제한 기본 종목을 다시 불러왔습니다.");
+      });
+
+      document.getElementById("btnExportJson").addEventListener("click", async () => {
+        try {
+          await navigator.clipboard.writeText(exportTickersJson());
+          showToast("tickers.json을 클립보드에 복사했습니다!");
+        } catch {
+          showToast("복사에 실패했습니다. 다운로드 버튼을 써 주세요.");
+        }
+      });
+
+      document.getElementById("btnDownloadJson").addEventListener("click", () => {
+        const blob = new Blob([exportTickersJson()], { type: "application/json;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "tickers.json";
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast("tickers.json 파일을 내려받았습니다.");
+      });
+
+      try {
+        const resp = await fetch("./data/market_data.json?t=" + Date.now());
+        if (!resp.ok) throw new Error("HTTP " + resp.status);
+        state.data = await resp.json();
+        document.getElementById("updatedText").textContent =
+          `업데이트: ${state.data.updated_at.replace("T", " ").slice(0, 16)} (${state.data.start_date} ~ ${state.data.end_date})`;
+      } catch {
+        state.data = buildDemoData();
+        document.getElementById("updatedText").textContent = "data/market_data.json 없음 · 샘플 표시 중";
+        const notice = document.getElementById("noticeBox");
+        notice.style.display = "block";
+        notice.textContent = "아직 수집된 data/market_data.json 파일이 없어 샘플 데이터로 표시 중입니다. GitHub Actions를 실행하면 실제 미·일 지수와 기준금리로 자동 전환됩니다.";
+      }
+
+      mergeTickersWithPrefs(state.data.tickers, loadPrefs());
+      syncGroupButtons();
+      syncDateInputs();
+      renderChecklist();
+      renderChart();
+
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>

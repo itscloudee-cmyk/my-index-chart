@@ -1,0 +1,8 @@
+[
+  { "symbol": "^GSPC", "name": "S&P 500", "market": "US", "currency": "USD" },
+  { "symbol": "^IXIC", "name": "NASDAQ", "market": "US", "currency": "USD" },
+  { "symbol": "^N225", "name": "Nikkei 225", "market": "JP", "currency": "JPY" },
+  { "symbol": "1306.T", "name": "TOPIX ETF (1306)", "market": "JP", "currency": "JPY" },
+  { "symbol": "2558.T", "name": "S&P 500 JP (2558)", "market": "JP", "currency": "JPY" },
+  { "symbol": "1540.T", "name": "Gold ETF JP (1540)", "market": "JP", "currency": "JPY" }
+]
