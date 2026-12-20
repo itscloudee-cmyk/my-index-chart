@@ -643,12 +643,18 @@
 
     function normalizeSeries(arr, mode) {
       if (!arr) return [];
-      let runningMax = -Infinity;
+      // 표시 기간 전체의 단일 최고점을 기준으로 정규화 (성장 흐름까지 객관적으로 비교)
+      let periodMax = -Infinity;
+      for (let i = 0; i < arr.length; i++) {
+        const v = arr[i];
+        if (v !== null && v !== undefined && !Number.isNaN(v) && v > periodMax) {
+          periodMax = v;
+        }
+      }
+      if (!Number.isFinite(periodMax) || periodMax <= 0) return arr.map(() => null);
       return arr.map((v) => {
         if (v === null || v === undefined || Number.isNaN(v)) return null;
-        if (v > runningMax) runningMax = v;
-        if (runningMax <= 0) return null;
-        const ratio = v / runningMax;
+        const ratio = v / periodMax;
         return mode === "drawdown"
           ? Number(((ratio - 1) * 100).toFixed(2))
           : Number((ratio * 100).toFixed(2));
