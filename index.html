@@ -379,6 +379,16 @@
       </div>
 
       <div class="add-panel">
+        <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+          <input
+            type="url"
+            id="workerUrlInput"
+            class="search-input"
+            style="flex:1; min-width:200px; font-size:0.78rem; padding:6px 9px;"
+            placeholder="실시간 검색 Worker URL (예: https://my-proxy.xxx.workers.dev)"
+          />
+          <button type="button" class="small-btn" id="btnSaveWorker">연결 저장</button>
+        </div>
         <div class="search-wrap">
           <input
             type="text"
@@ -415,7 +425,9 @@
 
   <script>
     const PALETTE = ["#38bdf8", "#34d399", "#a78bfa", "#2dd4bf", "#f472b6", "#60a5fa", "#c084fc", "#4ade80", "#fb923c", "#e879f9"];
-    const STORAGE_KEY = "rate_drawdown_pwa_prefs_v5";
+    const STORAGE_KEY = "rate_drawdown_pwa_prefs_v6";
+    // 배포한 Cloudflare Worker 주소를 여기에 넣거나(끝에 슬래시 제외), 앱 화면 설정 칸에 붙여넣으세요.
+    const DEFAULT_WORKER_URL = "";
 
     const FALLBACK_CATALOG = [
       { symbol: "^GSPC", name: "S&P 500", market: "US", currency: "USD", aliases: "SP500 에스앤피" },
@@ -455,6 +467,7 @@
         { key: "jp_boj", name: "일본은행 기준금리", color: "#fb7185", checked: true },
       ],
       editingKey: null,
+      workerUrl: DEFAULT_WORKER_URL,
     };
 
     const chart = echarts.init(document.getElementById("chart"), null, { renderer: "canvas" });
@@ -486,6 +499,7 @@
         range: state.range,
         customStart: state.customStart,
         customEnd: state.customEnd,
+        workerUrl: state.workerUrl,
       }));
     }
 
@@ -537,6 +551,7 @@
       if (prefs && prefs.range) state.range = prefs.range;
       if (prefs && prefs.customStart) state.customStart = prefs.customStart;
       if (prefs && prefs.customEnd) state.customEnd = prefs.customEnd;
+      if (prefs && typeof prefs.workerUrl === "string" && prefs.workerUrl.trim()) state.workerUrl = prefs.workerUrl.trim().replace(/\/+$/, "");
     }
 
     function getPresetBounds(dates, rangeKey) {
@@ -872,7 +887,7 @@
       const rateNames = new Set(state.rateItems.map((r) => r.name));
       const option = {
         animationDuration: 220,
-        grid: { top: 24, left: 56, right: 52, bottom: 56 },
+        grid: { top: 38, left: 56, right: 52, bottom: 56 },
         tooltip: {
           trigger: "axis",
           backgroundColor: "rgba(15, 23, 42, 0.94)",
@@ -947,6 +962,40 @@
       renderSummary(resampled, normMap);
     }
 
+    async function fetchLiveTickerData(symbol) {
+      const base = (state.workerUrl || "").replace(/\/+$/, "");
+      if (!base || !state.data) return false;
+      try {
+        showToast(`${symbol} 시세를 실시간으로 불러오는 중...`);
+        const start = state.data.start_date || "2005-01-01";
+        const resp = await fetch(`${base}/chart?symbol=${encodeURIComponent(symbol)}&start=${encodeURIComponent(start)}`);
+        if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+        const json = await resp.json();
+        if (!Array.isArray(json.dates) || !Array.isArray(json.prices) || !json.dates.length) {
+          throw new Error("시세 데이터 없음");
+        }
+        // 날짜별 가격 맵을 만든 뒤 기존 state.data.dates 축에 forward-fill로 정렬
+        const map = new Map();
+        for (let i = 0; i < json.dates.length; i++) map.set(json.dates[i], json.prices[i]);
+        let lastVal = null;
+        const aligned = state.data.dates.map((d) => {
+          if (map.has(d)) lastVal = map.get(d);
+          return lastVal;
+        });
+        state.data.prices[symbol] = aligned;
+        if (state.data.failed_tickers && state.data.failed_tickers[symbol]) {
+          delete state.data.failed_tickers[symbol];
+        }
+        renderChecklist();
+        renderChart();
+        showToast(`${symbol} 실시간 반영 완료!`);
+        return true;
+      } catch (err) {
+        showToast(`${symbol} 실시간 조회 실패: ${err.message}`);
+        return false;
+      }
+    }
+
     function setupAutocomplete() {
       const searchInput = document.getElementById("catalogSearch");
       const dropdown = document.getElementById("catalogDropdown");
@@ -954,28 +1003,21 @@
       const symbolInput = document.getElementById("symbolInput");
       const nameInput = document.getElementById("nameInput");
 
-      function renderMatches(query) {
-        const q = query.trim().toLowerCase();
-        if (!q) {
-          dropdown.classList.remove("open");
-          return;
-        }
-        const matches = state.catalog.filter((item) => {
-          const hay = `${item.symbol} ${item.name} ${item.aliases || ""}`.toLowerCase();
-          return hay.includes(q);
-        }).slice(0, 12);
+      let searchTimer = null;
+      let lastMatches = [];
 
+      function paintMatches(matches, sourceLabel) {
+        lastMatches = matches;
         if (!matches.length) {
-          dropdown.innerHTML = `<div class="drop-item" style="cursor:default;"><div class="drop-sub">사전에 일치하는 종목이 없습니다. 아래에 티커를 직접 입력해 추가할 수 있습니다.</div></div>`;
+          dropdown.innerHTML = `<div class="drop-item" style="cursor:default;"><div class="drop-sub">${sourceLabel} 결과가 없습니다. 아래에 티커를 직접 입력해 추가할 수 있습니다.</div></div>`;
           dropdown.classList.add("open");
           return;
         }
-
         dropdown.innerHTML = matches.map((m) => `
           <div class="drop-item" data-symbol="${m.symbol}">
             <div class="drop-left">
               <div class="drop-name">${m.name}</div>
-              <div class="drop-sub">${m.symbol} · ${m.currency}</div>
+              <div class="drop-sub">${m.symbol} · ${m.exchange || m.currency || ""}</div>
             </div>
             <span class="drop-badge ${m.market === "JP" ? "jp" : ""}">${m.market}</span>
           </div>
@@ -983,7 +1025,7 @@
 
         dropdown.querySelectorAll(".drop-item[data-symbol]").forEach((row) => {
           row.addEventListener("click", () => {
-            const picked = state.catalog.find((c) => c.symbol === row.dataset.symbol);
+            const picked = lastMatches.find((c) => c.symbol === row.dataset.symbol);
             if (!picked) return;
             marketSelect.value = picked.market;
             symbolInput.value = picked.symbol;
@@ -993,11 +1035,40 @@
             showToast(`${picked.symbol} 선택됨 · '+ 종목 추가'를 누르세요.`);
           });
         });
-
         dropdown.classList.add("open");
       }
 
-      searchInput.addEventListener("input", () => renderMatches(searchInput.value));
+      async function renderMatches(query) {
+        const q = query.trim();
+        if (!q) {
+          dropdown.classList.remove("open");
+          return;
+        }
+        const workerBase = (state.workerUrl || "").replace(/\/+$/, "");
+        if (workerBase) {
+          try {
+            const resp = await fetch(`${workerBase}/search?q=${encodeURIComponent(q)}`);
+            if (resp.ok) {
+              const json = await resp.json();
+              if (Array.isArray(json.quotes) && json.quotes.length) {
+                paintMatches(json.quotes, "실시간 검색");
+                return;
+              }
+            }
+          } catch {}
+        }
+        const ql = q.toLowerCase();
+        const local = state.catalog.filter((item) => {
+          const hay = `${item.symbol} ${item.name} ${item.aliases || ""}`.toLowerCase();
+          return hay.includes(ql);
+        }).slice(0, 12);
+        paintMatches(local, "내장 사전");
+      }
+
+      searchInput.addEventListener("input", () => {
+        clearTimeout(searchTimer);
+        searchTimer = setTimeout(() => renderMatches(searchInput.value), 250);
+      });
       searchInput.addEventListener("focus", () => {
         if (searchInput.value.trim()) renderMatches(searchInput.value);
       });
@@ -1025,6 +1096,7 @@
             state.customStart = null;
             state.customEnd = null;
             syncDateInputs();
+      document.getElementById("workerUrlInput").value = state.workerUrl || "";
           }
           syncGroupButtons();
           savePrefs();
@@ -1101,6 +1173,12 @@
       bindGroup("rangeGroup", "range");
       bindDateInputs();
       setupAutocomplete();
+      document.getElementById("btnSaveWorker").addEventListener("click", () => {
+        const v = document.getElementById("workerUrlInput").value.trim().replace(/\/+$/, "");
+        state.workerUrl = v;
+        savePrefs();
+        showToast(v ? "실시간 검색 프록시를 연결했습니다!" : "프록시 연결을 해제했습니다.");
+      });
 
       fetch("./catalog.json?t=" + Date.now())
         .then((r) => (r.ok ? r.json() : null))
@@ -1136,7 +1214,13 @@
         savePrefs();
         renderChecklist();
         renderChart();
-        showToast(hasPriceData(symbol) ? "체크리스트에 추가했습니다." : "추가 완료 · tickers.json을 GitHub에 반영하면 시세가 수집됩니다.");
+        if (hasPriceData(symbol)) {
+          showToast("체크리스트에 추가했습니다.");
+        } else if (state.workerUrl) {
+          fetchLiveTickerData(symbol);
+        } else {
+          showToast("추가 완료 · Worker URL을 연결하거나 tickers.json을 반영하세요.");
+        }
       });
 
       document.getElementById("btnAllOn").addEventListener("click", () => {
@@ -1209,6 +1293,11 @@
       syncDateInputs();
       renderChecklist();
       renderChart();
+      if (state.workerUrl) {
+        state.items.forEach((it) => {
+          if (it.checked && !hasPriceData(it.symbol)) fetchLiveTickerData(it.symbol);
+        });
+      }
 
       if ("serviceWorker" in navigator) {
         navigator.serviceWorker.register("./sw.js").catch(() => {});
