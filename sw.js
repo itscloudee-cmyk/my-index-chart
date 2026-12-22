@@ -1,4 +1,4 @@
-const CACHE_NAME = "rate-drawdown-v1";
+const CACHE_NAME = "rate-drawdown-v2";
 const STATIC_ASSETS = ["./", "./index.html", "./manifest.json"];
 
 self.addEventListener("install", (event) => {
@@ -17,23 +17,18 @@ self.addEventListener("activate", (event) => {
   self.clients.claim();
 });
 
+// 네트워크 우선 전략: 온라인일 때는 항상 최신 파일을 받아오고, 오프라인일 때만 캐시 사용
 self.addEventListener("fetch", (event) => {
-  const url = new URL(event.request.url);
-  // data/market_data.json 은 항상 최신 네트워크 우선(오프라인 시 캐시)
-  if (url.pathname.endsWith("market_data.json")) {
-    event.respondWith(
-      fetch(event.request)
-        .then((res) => {
+  if (event.request.method !== "GET") return;
+  event.respondWith(
+    fetch(event.request, { cache: "no-store" })
+      .then((res) => {
+        if (res && res.ok) {
           const clone = res.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
-          return res;
-        })
-        .catch(() => caches.match(event.request))
-    );
-    return;
-  }
-
-  event.respondWith(
-    caches.match(event.request).then((cached) => cached || fetch(event.request))
+        }
+        return res;
+      })
+      .catch(() => caches.match(event.request))
   );
 });
